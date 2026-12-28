@@ -1,5 +1,5 @@
 public class ExamResult {
-    double score;
+    java.math.BigDecimal score;
 
     String studentName;
 
