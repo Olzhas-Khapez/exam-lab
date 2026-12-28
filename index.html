@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Онлайн емтихан</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Segoe UI", Arial, sans-serif; background: #e6ecf5; color: #1b2740; padding: 40px 16px; }
+  main { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 34px; margin-bottom: 20px; }
+  h2 { font-size: 20px; margin-bottom: 14px; }
+  #steps { display: flex; list-style: none; padding: 0; margin-bottom: 20px; }
+  #steps li { flex: 1; padding: 10px 4px; text-align: center; font-size: 14px; color: #5a6885; border-bottom: 4px solid #c3cfe2; }
+  #steps li.done { color: #1b2740; border-color: #2f5fd0; }
+  #steps li.now { font-weight: 700; }
+  section { background: #fff; border-radius: 10px; padding: 24px; }
+  fieldset { border: 0; padding: 0 0 18px; }
+  legend { font-weight: 600; padding: 0 0 8px; }
+  label { display: block; padding: 7px 0; cursor: pointer; }
+  input[type=text] { display: block; width: 100%; margin: 6px 0 14px; padding: 11px; font: inherit; border: 1px solid #93a3c0; border-radius: 8px; }
+  button { padding: 12px 22px; border: 0; border-radius: 8px; background: #2f5fd0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:hover { background: #244ba8; }
+  button:focus-visible, input:focus-visible { outline: 3px solid #f0a92e; outline-offset: 2px; }
+  .score { font-size: 64px; font-weight: 700; }
+  .pass { color: #18794e; }
+  .fail { color: #b42318; }
+  #result p { margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Онлайн емтихан</h1>
+  <ol id="steps"></ol>
+
+  <section id="start">
+    <h2>Емтиханды бастау</h2>
+    <form id="startForm">
+      <label>Студенттің аты <input type="text" id="name" maxlength="40" required></label>
+      <button>Бастау</button>
+    </form>
+  </section>
+
+  <section id="exam" hidden>
+    <form id="examForm">
+      <div id="questions"></div>
+      <button>Тапсыру</button>
+    </form>
+  </section>
+
+  <section id="sent" hidden>
+    <h2>Жауаптар қабылданды</h2>
+    <p id="sentText" style="margin-bottom: 16px"></p>
+    <button id="publish">Нәтижені жариялау</button>
+  </section>
+
+  <section id="result" hidden>
+    <h2 id="student"></h2>
+    <p class="score" id="score"></p>
+    <p id="verdict"></p>
+    <p id="submitted"></p>
+    <button id="again">Қайта бастау</button>
+  </section>
+</main>
+
+<script>
+// ExamConfig: өту шегі бір жерде тұрады
+const PASS_PERCENT = 50;
+
+// ExamStatus: емтихан күйлері
+const STATUSES = { CREATED: "Құрылды", STARTED: "Басталды", SUBMITTED: "Тапсырылды", REVIEWED: "Тексерілді" };
+
+// Сұрақтар: answer - дұрыс жауаптың нөмірі (0-ден басталады)
+const QUESTIONS = [
+  { text: "Тармақтарды біріктіретін команда қайсы?", options: ["git add", "git merge", "git status"], answer: 1 },
+  { text: "Жаңа тармақ құрып, соған өтетін команда қайсы?", options: ["git switch -c", "git log", "git commit"], answer: 0 },
+  { text: "Conflict қашан шығады?", options: ["Файл бос болса", "Интернет болмаса", "Екі тармақ бір жолды әртүрлі өзгертсе"], answer: 2 },
+  { text: "Conflict шешілген файлды белгілейтін команда қайсы?", options: ["git add", "git branch", "git init"], answer: 0 }
+];
+
+const byId = (id) => document.getElementById(id);
+let result = {};
+
+// Күйді ауыстыру және керекті бөлімді көрсету
+function setStatus(status) {
+  const names = Object.keys(STATUSES);
+  const current = names.indexOf(status);
+  byId("steps").replaceChildren(...names.map((name, i) => {
+    const li = document.createElement("li");
+    li.textContent = STATUSES[name];
+    if (i <= current) li.classList.add("done");
+    if (i === current) li.classList.add("now");
+    return li;
+  }));
+  ["start", "exam", "sent", "result"].forEach((id, i) => { byId(id).hidden = i !== current; });
+}
+
+function isPassed(percent) {
+  return percent >= PASS_PERCENT;
+}
+
+// Емтиханды бастау
+function startExam(name) {
+  result = { studentName: name };
+  byId("questions").replaceChildren(...QUESTIONS.map((q, i) => {
+    const box = document.createElement("fieldset");
+    const title = document.createElement("legend");
+    title.textContent = (i + 1) + ". " + q.text;
+    box.append(title);
+    q.options.forEach((option, n) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "q" + i;
+      radio.value = n;
+      radio.required = true;
+      label.append(radio, " " + option);
+      box.append(label);
+    });
+    return box;
+  }));
+  setStatus("STARTED");
+}
+
+// Жауаптарды тапсыру: ұпай мен уақыт сақталады
+function submitExam(answers) {
+  const right = QUESTIONS.filter((q, i) => Number(answers.get("q" + i)) === q.answer).length;
+  result.score = right / QUESTIONS.length * 100;
+  result.submittedAt = new Date();
+  byId("sentText").textContent = result.studentName + ", жұмысыңыз тапсырылды. Енді нәтижені жариялауға болады.";
+  setStatus("SUBMITTED");
+}
+
+// Нәтижені жариялау
+function publishResult() {
+  const passed = isPassed(result.score);
+  byId("student").textContent = result.studentName;
+  byId("score").textContent = result.score + "%";
+  byId("score").className = "score " + (passed ? "pass" : "fail");
+  byId("verdict").textContent = (passed ? "Емтихан тапсырылды." : "Емтихан тапсырылмады.") + " Өту шегі: " + PASS_PERCENT + "%";
+  byId("submitted").textContent = "Тапсырған уақыты: " + result.submittedAt.toLocaleString("ru-RU");
+  setStatus("REVIEWED");
+}
+
+byId("startForm").addEventListener("submit", (e) => { e.preventDefault(); startExam(byId("name").value.trim()); });
+byId("examForm").addEventListener("submit", (e) => { e.preventDefault(); submitExam(new FormData(e.target)); });
+byId("publish").addEventListener("click", publishResult);
+byId("again").addEventListener("click", () => { byId("startForm").reset(); setStatus("CREATED"); });
+
+setStatus("CREATED");
+</script>
+</body>
+</html>
