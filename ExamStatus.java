@@ -1,5 +1,5 @@
 public enum ExamStatus {
-    // first
+   CREATED, STARTED,
 
     // last
     ;
