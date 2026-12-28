@@ -1,6 +1,6 @@
 public enum ExamStatus {
     // first
 
-    // last
+    SUBMITTED, REVIEWED
     ;
 }
