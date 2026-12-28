@@ -1,6 +1,6 @@
 public class ExamService {
 
-    // start
+    String startExam() { return "Exam started"; }
 
     boolean isPassed(int percent) {
         return percent >= 40;
