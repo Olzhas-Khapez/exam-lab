@@ -3,5 +3,5 @@ public class ExamResult {
 
     String studentName;
 
-    // submittedAt
+    java.time.LocalDateTime submittedAt;
 }
