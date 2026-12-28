@@ -6,6 +6,6 @@ public class ExamService {
         return percent >= 40;
     }
 
-    // publish
+    String publishResult() { return "Result published"; }
 
 }
